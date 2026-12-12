@@ -7,11 +7,6 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F5F6F7",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#F5F6F7"
-    },
     "android": {
       "package": "com.nexpos.waiter",
       "versionCode": 1,
@@ -20,8 +15,31 @@
         "backgroundColor": "#F97316"
       },
       "allowBackup": false,
-      "permissions": ["android.permission.ACCESS_NETWORK_STATE"]
+      "permissions": [
+        "android.permission.ACCESS_NETWORK_STATE"
+      ]
     },
-    "plugins": ["expo-secure-store"]
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#F5F6F7"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "9debb54f-b080-470f-b6db-7e0a2ce4c614"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.nexpos.waiter",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    }
   }
 }
