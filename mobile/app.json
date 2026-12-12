@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "NexPOS Waiter",
+    "slug": "nexpos-waiter",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F5F6F7",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F5F6F7"
+    },
+    "android": {
+      "package": "com.nexpos.waiter",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#F97316"
+      },
+      "allowBackup": false,
+      "permissions": ["android.permission.ACCESS_NETWORK_STATE"]
+    },
+    "plugins": ["expo-secure-store"]
+  }
+}
