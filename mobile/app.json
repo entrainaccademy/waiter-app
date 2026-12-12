@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "NexPOS Waiter",
-    "slug": "nexpos-waiter",
+    "slug": "entrain",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -32,7 +32,7 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "9debb54f-b080-470f-b6db-7e0a2ce4c614"
+        "projectId": "909f8a5d-c541-40ab-b92a-a512533e5e67"
       }
     },
     "ios": {
@@ -40,6 +40,7 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
-    }
+    },
+    "owner": "entrain-growth"
   }
 }
