@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "NexPOS Waiter",
-    "slug": "entrain",
+    "slug": "waitar-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -33,7 +33,7 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "909f8a5d-c541-40ab-b92a-a512533e5e67"
+        "projectId": "431352bb-170a-4436-b37b-77cc6c3d1011"
       }
     },
     "ios": {
