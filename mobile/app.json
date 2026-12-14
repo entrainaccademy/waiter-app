@@ -28,7 +28,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#F5F6F7"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "extra": {
       "eas": {

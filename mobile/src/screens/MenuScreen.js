@@ -1,15 +1,21 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import Svg, { Path, Circle } from 'react-native-svg';
 import { useData } from '../context/DataContext.js';
 import { useCart } from '../context/CartContext.js';
 import ConnectionBanner from '../components/ConnectionBanner.js';
-import { Badge, Button, EmptyState, ErrorState, Notice, Skeleton, StatusBadge } from '../components/ui.js';
+import { Button, EmptyState, ErrorState, Notice, Skeleton, StatusBadge } from '../components/ui.js';
 import { filterItems, priceRange } from '../domain/catalog.js';
 import { quantityByItem, totalQuantity } from '../domain/cart.js';
 import { computeTotals, formatMoney } from '../domain/money.js';
 import { getTableView } from '../domain/tableStatus.js';
 import { colors, font, radius, space, TOUCH } from '../theme/index.js';
+
+const BROWN = '#3B1D10';
+const Ico = ({ children, color = '#1E293B', size = 24, sw = 2 }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">{children}</Svg>
+);
 
 export default function MenuScreen({ route, navigation }) {
   const { tableId } = route.params;
@@ -24,6 +30,7 @@ export default function MenuScreen({ route, navigation }) {
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const [picker, setPicker] = useState(null);
+  const searchRef = useRef(null);
 
   useEffect(() => {
     // a finished "sent" panel must not linger when starting a new draft for this table
@@ -36,7 +43,17 @@ export default function MenuScreen({ route, navigation }) {
   }, [ensureFreshCatalog]);
 
   useEffect(() => {
-    if (table) navigation.setOptions({ title: `Table ${table.name}` });
+    if (!table) return;
+    // Showcase 'Menu / Order Taking' top bar: back arrow, centred title, search icon.
+    navigation.setOptions({
+      title: `Table ${table.name} – New Order`,
+      headerTitleAlign: 'center',
+      headerRight: () => (
+        <Pressable onPress={() => searchRef.current?.focus()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Search menu" style={{ marginRight: 4 }}>
+          <Ico color="#fff"><Circle cx="11" cy="11" r="7" /><Path d="M21 21l-4.3-4.3" /></Ico>
+        </Pressable>
+      ),
+    });
   }, [table, navigation]);
 
   const items = useMemo(() => filterItems(catalog.items, { category, query: deferredQuery }), [catalog.items, category, deferredQuery]);
@@ -65,8 +82,12 @@ export default function MenuScreen({ route, navigation }) {
     return <EmptyState title={`Table ${table.name} is ${view.label}`} message="Items cannot be added to this table." actionTitle="Back" onAction={() => navigation.goBack()} />;
   }
 
+  const cartLabel = qty ? `View Order  •  ${qty} item${qty === 1 ? '' : 's'}` : 'Cart is empty';
+  const cartOff = !qty && !frozen;
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: BROWN }}>
+      <View style={styles.sheet}>
       <ConnectionBanner />
       {table.activeOrder ? (
         <View style={styles.adding}>
@@ -76,24 +97,29 @@ export default function MenuScreen({ route, navigation }) {
       ) : null}
       {frozen ? <View style={{ padding: space.md }}><Notice tone="warn">An order for this table is being sent or needs checking. Open the cart to continue.</Notice></View> : null}
 
-      <TextInput
-        style={styles.search}
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search menu"
-        placeholderTextColor={colors.textMuted}
-        autoCorrect={false}
-        clearButtonMode="while-editing"
-        returnKeyType="search"
-      />
-      <View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.md, gap: space.sm, paddingBottom: space.sm }}>
+      <View style={{ height: 64 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {['All', ...catalog.categories].map((c) => (
             <Pressable key={c} onPress={() => setCategory(c)} accessibilityRole="button" accessibilityState={{ selected: category === c }} style={[styles.chip, category === c && styles.chipOn]}>
               <Text style={[styles.chipText, category === c && { color: '#fff' }]}>{c}</Text>
             </Pressable>
           ))}
         </ScrollView>
+      </View>
+
+      <View style={styles.searchBox}>
+        <Ico color="#64748B" size={20}><Circle cx="11" cy="11" r="7" /><Path d="M21 21l-4.3-4.3" /></Ico>
+        <TextInput
+          ref={searchRef}
+          style={styles.searchInput}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search menu item..."
+          placeholderTextColor="#94A3B8"
+          autoCorrect={false}
+          clearButtonMode="while-editing"
+          returnKeyType="search"
+        />
       </View>
 
       {loading && !catalog.items.length ? (
@@ -109,24 +135,28 @@ export default function MenuScreen({ route, navigation }) {
           data={items}
           keyExtractor={(i) => i.id}
           renderItem={renderItem}
-          numColumns={2}
-          columnWrapperStyle={{ gap: space.sm }}
           extraData={qtyMap}
-          contentContainerStyle={{ padding: space.sm, paddingBottom: 110, flexGrow: 1 }}
-          ItemSeparatorComponent={() => <View style={{ height: space.sm }} />}
+          contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: 110, flexGrow: 1 }}
           keyboardShouldPersistTaps="handled"
-          initialNumToRender={14}
+          initialNumToRender={10}
           windowSize={7}
           ListEmptyComponent={<EmptyState title="No items" message={query ? 'Nothing matches your search.' : 'This category has no items.'} />}
         />
       )}
 
       <View style={styles.bar}>
-        <Button
-          title={qty ? `View cart (${qty})  -  ${formatMoney(totals.total)}` : 'Cart is empty'}
+        <Pressable
           onPress={() => navigation.navigate('Cart', { tableId })}
-          disabled={!qty && !frozen}
-        />
+          disabled={cartOff}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: cartOff }}
+          style={({ pressed }) => [styles.cartBtn, cartOff && { backgroundColor: '#CBD5E1' }, pressed && !cartOff && { opacity: 0.9 }]}
+        >
+          <Ico color="#fff" size={22}><Circle cx="9" cy="20" r="1.5" /><Circle cx="18" cy="20" r="1.5" /><Path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 8H6" /></Ico>
+          <Text style={styles.cartText}>{cartLabel}</Text>
+          {qty ? <Text style={styles.cartTotal}>{formatMoney(totals.total)}</Text> : null}
+        </Pressable>
+      </View>
       </View>
 
       <VariantPicker
@@ -146,29 +176,26 @@ const MenuRow = React.memo(function MenuRow({ item, qty, disabled, onAdd }) {
   const r = priceRange(item);
   const price = item.hasVariants && r.min !== r.max ? `${formatMoney(r.min)} - ${formatMoney(r.max)}` : formatMoney(r.min);
   const off = !item.available || disabled;
+  const note = !item.available ? 'Unavailable' : item.hasVariants ? `${item.variants.length} options` : item.popular ? 'Popular' : '';
   return (
     <Pressable
       onPress={() => onAdd(item)}
       disabled={off}
       accessibilityRole="button"
       accessibilityLabel={`${item.name}, ${price}${item.available ? '' : ', unavailable'}`}
-      style={({ pressed }) => [styles.card, qty > 0 && styles.cardOn, pressed && { borderColor: colors.primaryBorder }]}
+      style={({ pressed }) => [styles.row, !item.available && { opacity: 0.55 }, pressed && { backgroundColor: '#FFF7ED' }]}
     >
       <View style={styles.photo}>
         {item.image ? <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Text style={styles.noPhoto}>NexPOS</Text>}
-        {item.popular && item.available ? <View style={styles.tagPop}><Text style={styles.tagText}>Popular</Text></View> : null}
-        {item.hasVariants ? <View style={styles.tagOpt}><Text style={styles.tagText}>{item.variants.length} options</Text></View> : null}
-        {!item.available ? (
-          <View style={styles.soldOut}><Text style={styles.soldOutText}>UNAVAILABLE</Text></View>
-        ) : null}
         {qty > 0 ? <View style={styles.qtyTag}><Text style={styles.qtyTagText}>{qty}</Text></View> : null}
       </View>
-      <Text style={styles.itemName} numberOfLines={2}>{item.name}</Text>
-      <View style={styles.priceRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.rowName} numberOfLines={2}>{item.name}</Text>
         <Text style={styles.price} numberOfLines={1}>{price}</Text>
-        <View style={[styles.plus, off && { backgroundColor: colors.border }]}>
-          <Text style={styles.plusText}>+</Text>
-        </View>
+        {note ? <Text style={[styles.note, !item.available && { color: colors.danger }]}>{note}</Text> : null}
+      </View>
+      <View style={[styles.plus, off && { backgroundColor: '#CBD5E1' }]}>
+        <Ico color="#fff" size={20} sw={2.6}><Path d="M12 5v14M5 12h14" /></Ico>
       </View>
     </Pressable>
   );
@@ -198,28 +225,28 @@ function VariantPicker({ item, onClose, onPick }) {
 }
 
 const styles = StyleSheet.create({
+  sheet: { flex: 1, backgroundColor: '#FFFBF7', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   adding: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.primarySoft, borderBottomWidth: 1, borderBottomColor: colors.primaryBorder, paddingVertical: space.sm, paddingHorizontal: space.lg },
-  search: { margin: space.sm, minHeight: 44, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: space.md, fontSize: 15, color: colors.text },
-  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: radius.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 13, fontWeight: '600', color: colors.slate700 },
-  card: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 6, justifyContent: 'space-between' },
-  cardOn: { borderColor: colors.primary },
-  photo: { height: 96, borderRadius: radius.sm, backgroundColor: colors.slate100, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-  noPhoto: { fontSize: 13, fontWeight: '800', color: colors.slate300 },
-  tagPop: { position: 'absolute', top: 6, left: 6, backgroundColor: colors.warnSoft, borderRadius: 3, paddingHorizontal: 6, paddingVertical: 2 },
-  tagOpt: { position: 'absolute', bottom: 6, left: 6, backgroundColor: colors.primary, borderRadius: 3, paddingHorizontal: 6, paddingVertical: 2 },
-  tagText: { fontSize: 10, fontWeight: '700', color: colors.text },
-  soldOut: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(15,23,42,0.6)', alignItems: 'center', justifyContent: 'center' },
-  soldOutText: { backgroundColor: colors.danger, color: '#fff', fontSize: 10, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3, overflow: 'hidden' },
-  qtyTag: { position: 'absolute', top: 6, right: 6, minWidth: 22, height: 22, borderRadius: 11, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  chips: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.sm, gap: 8, alignItems: 'center' },
+  chip: { minHeight: 38, paddingHorizontal: 18, borderRadius: 19, backgroundColor: '#F1F5F9', justifyContent: 'center' },
+  chipOn: { backgroundColor: '#D97706' },
+  chipText: { fontSize: 14, fontWeight: '700', color: '#334155' },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: space.lg, marginBottom: space.sm, height: 48, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 16, paddingHorizontal: 14 },
+  searchInput: { flex: 1, fontSize: 15, color: '#0F172A', paddingVertical: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1E7DF' },
+  photo: { width: 84, height: 72, borderRadius: 12, backgroundColor: '#F1F5F9', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  noPhoto: { fontSize: 12, fontWeight: '800', color: '#CBD5E1' },
+  qtyTag: { position: 'absolute', top: 4, left: 4, minWidth: 22, height: 22, borderRadius: 11, backgroundColor: '#0F172A', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   qtyTagText: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  rowName: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+  price: { fontSize: 15, fontWeight: '700', color: '#1E293B', marginTop: 4 },
+  note: { fontSize: 12, color: '#C2410C', marginTop: 2, fontWeight: '600' },
+  plus: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#D97706', alignItems: 'center', justifyContent: 'center' },
   itemName: { fontSize: 13, fontWeight: '600', color: colors.text, minHeight: 34 },
-  priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4, marginTop: 4 },
-  price: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.primary },
-  plus: { width: 36, height: 36, borderRadius: radius.sm, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  plusText: { color: '#fff', fontSize: 22, fontWeight: '700', marginTop: -2 },
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.md, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingVertical: space.md },
+  cartBtn: { height: 56, borderRadius: 16, backgroundColor: '#D97706', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 10, elevation: 6 },
+  cartText: { flex: 1, color: '#fff', fontSize: 16, fontWeight: '700' },
+  cartTotal: { color: '#fff', fontSize: 17, fontWeight: '800' },
   backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: colors.surface, padding: space.lg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
   variant: { minHeight: TOUCH + 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: colors.border },

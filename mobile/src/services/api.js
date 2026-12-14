@@ -18,6 +18,8 @@ const enc = encodeURIComponent;
 export const api = {
   health: () => http.request('/health', { auth: false, timeoutMs: 8000 }),
   login: (email, password) => http.request('/auth/login', { method: 'POST', auth: false, body: { email, password } }),
+  // Existing public endpoint: emails a single-use 15-minute reset link. Always answers generically (no account enumeration).
+  forgotPassword: (email) => http.request('/auth/reset-password', { method: 'POST', auth: false, body: { email }, timeoutMs: 30000 }),
   me: () => http.request('/auth/me'),
   logout: () => http.request('/auth/logout', { method: 'POST', timeoutMs: 8000 }),
 
